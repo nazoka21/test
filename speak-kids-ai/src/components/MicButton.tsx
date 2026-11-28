@@ -2,6 +2,7 @@
 import { motion } from "framer-motion";
 import { Mic, Square } from "lucide-react";
 import { useAudioLevel } from "@/lib/useAudioLevel";
+import { sfx } from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 
 export function MicButton({ listening, onClick, disabled }: { listening: boolean; onClick: () => void; disabled?: boolean }) {
@@ -10,7 +11,7 @@ export function MicButton({ listening, onClick, disabled }: { listening: boolean
     <div className="flex flex-col items-center gap-3">
       <motion.button
         type="button"
-        onClick={onClick}
+        onClick={() => { if (listening) sfx.micOff(); else sfx.micOn(); onClick(); }}
         disabled={disabled}
         whileTap={{ scale: 0.9 }}
         animate={listening ? { boxShadow: ["0 0 0 0 rgba(239,68,68,.6)", "0 0 0 22px rgba(239,68,68,0)"] } : {}}

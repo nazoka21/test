@@ -12,6 +12,7 @@ import { MASTERY_STARS, SOUNDS } from "@/data/sounds";
 import { progressActions, useProgress } from "@/lib/progress";
 import { scorePhrase, type PhraseScore } from "@/lib/scoring";
 import { speak } from "@/lib/speech";
+import { sfx } from "@/lib/sfx";
 import { useVoiceInput } from "@/lib/useVoiceInput";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ export default function SoundLabPage() {
   const voice = useVoiceInput(({ text, confidence }) => {
     const score = scorePhrase(item.text, text, confidence);
     setResult({ score, heard: text });
+    if (score.stars >= 3) sfx.stars(score.stars); else sfx.tryAgain();
     progressActions.recordSound(sound.id, index, score.stars);
   });
 
@@ -38,6 +40,7 @@ export default function SoundLabPage() {
       if (mastered && !p.stickers.includes(s.sticker.id)) {
         progressActions.unlockSticker(s.sticker.id);
         setNewSticker(s.sticker.emoji);
+        setTimeout(() => { sfx.fanfare(); setTimeout(() => sfx.sparkle(), 1300); }, 900);
       }
     }
   }, [p.soundBest, p.stickers]);

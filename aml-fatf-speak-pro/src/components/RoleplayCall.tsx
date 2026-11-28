@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Eye, EyeOff, Lightbulb, Loader2, Mic, PhoneOff, Send, Square, Volume2 } from "lucide-react";
+import { BellOff, BellRing, Eye, EyeOff, Lightbulb, Loader2, Mic, PhoneOff, Send, Square, Volume2 } from "lucide-react";
 import { getScenario } from "@/data/scenarios";
 import { analyzeSession } from "@/lib/analysis";
 import { nextReply, openingLine } from "@/lib/roleplay";
 import { speak, stopSpeaking } from "@/lib/speech";
+import { callSfx, toggleSound, useSoundEnabled } from "@/lib/sfx";
 import { actions } from "@/lib/store";
 import type { ChatMessage, Difficulty, Session } from "@/lib/types";
 import { useAudioLevel } from "@/lib/useAudioLevel";
@@ -42,6 +43,7 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
   const [elapsed, setElapsed] = useState(0);
   const session = useRef<{ id: string; startedAt: string } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const soundOn = useSoundEnabled();
   const msgsRef = useRef<ChatMessage[]>([]);
   msgsRef.current = messages;
 
@@ -63,10 +65,11 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
   const addCounterpart = useCallback((text: string, turnIndex: number, kind: ChatMessage["kind"]) => {
     const m: ChatMessage = { id: uid("m"), role: "counterpart", text, turnIndex, kind };
     setMessages((prev) => [...prev, m]);
+    callSfx.incoming();
     void play(m);
   }, [play]);
 
-  const start = () => {
+  const start = async () => {
     session.current = { id: uid("s"), startedAt: new Date().toISOString() };
     setMessages([]);
     setTurn(0);
@@ -75,6 +78,8 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
     setHintsUsed(0);
     setElapsed(0);
     setPhase("live");
+    await callSfx.ring();
+    callSfx.connect();
     const o = openingLine(scenario, difficulty);
     addCounterpart(o.text, o.turnIndex, o.kind);
   };
@@ -82,6 +87,7 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
   const finish = useCallback((all: ChatMessage[]) => {
     if (!session.current) return;
     stopSpeaking();
+    callSfx.hangup();
     setPhase("finishing");
     const s: Session = {
       id: session.current.id,
@@ -104,6 +110,7 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
     const userMsg: ChatMessage = { id: uid("m"), role: "user", text: clean, turnIndex: turn, ...meta };
     const all = [...msgsRef.current, userMsg];
     setMessages(all);
+    callSfx.sent();
     setDraft("");
     setThinking(true);
     const answerSoFar = all.filter((m) => m.role === "user" && m.turnIndex === turn).map((m) => m.text).join(" ");
@@ -114,6 +121,7 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
       const cm: ChatMessage = { id: uid("m"), role: "counterpart", text: reply.text, turnIndex: reply.turnIndex, kind: reply.kind };
       const withReply = [...all, cm];
       setMessages(withReply);
+      callSfx.incoming();
       if (reply.kind === "probe") setProbed(true);
       else { setProbed(false); setHintLevel(0); setTurn(reply.turnIndex); }
       if (reply.done) {
@@ -129,6 +137,7 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
 
   const hint = scenario.turns[turn].hint;
   const revealHint = () => {
+    callSfx.hint();
     setHintLevel((h) => Math.min(2, h + 1));
     setHintsUsed((n) => n + 1);
   };
@@ -194,6 +203,9 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
         </div>
         <Badge variant="outline" className="tabular-nums">Q {Math.min(turn + 1, scenario.turns.length)}/{scenario.turns.length}</Badge>
         <Badge variant="outline" className="tabular-nums">{mmss}</Badge>
+        <Button variant="outline" size="icon" onClick={toggleSound} aria-label={soundOn ? "Mute call sounds" : "Unmute call sounds"} title={soundOn ? "Call sounds on" : "Call sounds off"}>
+          {soundOn ? <BellRing /> : <BellOff />}
+        </Button>
         <Button variant="outline" size="sm" onClick={() => setShowTranscript((v) => !v)} title="Hide the counterpart's text to train listening">
           {showTranscript ? <EyeOff /> : <Eye />} {showTranscript ? "Hide transcript" : "Show transcript"}
         </Button>
@@ -224,6 +236,12 @@ export function RoleplayCall({ scenarioId }: { scenarioId: string }) {
               </div>
             </motion.div>
           ))}
+          {phase === "live" && messages.length === 0 && (
+            <div className="flex flex-col items-center gap-3 py-16 text-sm text-slate-500">
+              <motion.div animate={{ scale: [1, 1.12, 1] }} transition={{ repeat: Infinity, duration: 0.9 }} className="flex h-14 w-14 items-center justify-center rounded-full bg-navy-800 font-semibold text-white">{scenario.counterpart.initials}</motion.div>
+              Calling {scenario.counterpart.name}…
+            </div>
+          )}
           {thinking && (
             <div className="flex items-center gap-2 text-xs text-slate-400"><Loader2 className="h-3 w-3 animate-spin" /> {scenario.counterpart.name} is responding…</div>
           )}

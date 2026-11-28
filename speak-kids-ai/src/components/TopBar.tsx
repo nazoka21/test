@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Home } from "lucide-react";
 import { useProgress } from "@/lib/progress";
+import { SoundToggles } from "./SoundToggles";
 
 export function TopBar({ back = true }: { back?: boolean }) {
   const p = useProgress();
@@ -14,7 +15,8 @@ export function TopBar({ back = true }: { back?: boolean }) {
       ) : (
         <span className="text-2xl font-black tracking-tight text-white drop-shadow">SpeakKids 🗣️</span>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        <SoundToggles />
         <Link href="/stickers" className="flex min-h-[52px] items-center gap-1 rounded-2xl bg-white/90 px-4 text-xl font-black text-slate-700 shadow-[0_4px_0_0_#cbd5e1]">
           🎁 {p.stickers.length}
         </Link>

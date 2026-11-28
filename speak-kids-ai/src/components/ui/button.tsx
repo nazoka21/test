@@ -1,6 +1,8 @@
+"use client";
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
+import { sfx } from "@/lib/sfx";
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 rounded-2xl font-bold transition active:scale-95 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-300",
@@ -24,7 +26,12 @@ const buttonVariants = cva(
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
 
-export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, ...props }, ref) => (
-  <button ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props} />
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, onPointerDown, ...props }, ref) => (
+  <button
+    ref={ref}
+    className={cn(buttonVariants({ variant, size }), className)}
+    onPointerDown={(e) => { sfx.tap(); onPointerDown?.(e); }}
+    {...props}
+  />
 ));
 Button.displayName = "Button";

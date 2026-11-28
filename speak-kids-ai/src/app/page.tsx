@@ -6,6 +6,7 @@ import { Stars } from "@/components/Stars";
 import { WORLDS, maxScenes } from "@/data/worlds";
 import { useProgress } from "@/lib/progress";
 import { cn } from "@/lib/utils";
+import { sfx } from "@/lib/sfx";
 
 export default function HomePage() {
   const p = useProgress();
@@ -22,6 +23,7 @@ export default function HomePage() {
             <motion.div key={w.id} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.1 }}>
               <Link
                 href={`/world/${w.id}`}
+                onClick={() => sfx.whoosh()}
                 className={cn("flex h-full flex-col items-center gap-3 rounded-[2rem] bg-gradient-to-br p-6 text-white shadow-xl transition hover:-translate-y-1", w.theme.from, w.theme.to)}
               >
                 <span className="text-7xl">{w.emoji}</span>
@@ -37,7 +39,7 @@ export default function HomePage() {
         })}
       </div>
       <div className="px-4">
-        <Link href="/sound-lab" className="flex items-center justify-center gap-4 rounded-[2rem] bg-gradient-to-r from-pink-500 to-fuchsia-600 p-6 text-white shadow-xl transition hover:-translate-y-1">
+        <Link href="/sound-lab" onClick={() => sfx.whoosh()} className="flex items-center justify-center gap-4 rounded-[2rem] bg-gradient-to-r from-pink-500 to-fuchsia-600 p-6 text-white shadow-xl transition hover:-translate-y-1">
           <span className="text-6xl">🧪</span>
           <span className="text-3xl font-black">Sound Lab</span>
           <span className="text-4xl">👅🎵</span>

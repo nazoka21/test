@@ -55,3 +55,10 @@ src/lib/progress.ts         ProgressRepository (localStorage now) + useProgress 
 ## Stage 3 plan (persistence)
 Implement `ProgressRepository` with Supabase (`kids_profiles`, `kids_progress` JSONB, RLS by parent auth user).
 Swap the `repo` constant in `src/lib/progress.ts`; components stay unchanged.
+
+## Sound design (`src/lib/sfx.ts`)
+Fully synthesized with the Web Audio API (no audio files). `sfx.*` = short effects (tap, micOn/Off, stars(n),
+tryAgain, whoosh, sparkle, fanfare, pop); `bgm.start(worldId)` = looping theme per world (`THEMES`).
+Rules: music is ducked (`bgm.level(0.35)`) while the character speaks and silenced (`bgm.level(0)`) while the
+mic is listening, so it never leaks into speech recognition. No music in Sound Lab. Toggles in `SoundToggles`
+(persisted in localStorage). New world → add a theme with the same id.

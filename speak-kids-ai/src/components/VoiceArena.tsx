@@ -9,6 +9,7 @@ import { evaluateTurn, RETRY_LINES } from "@/lib/engine";
 import { progressActions } from "@/lib/progress";
 import type { PhraseScore } from "@/lib/scoring";
 import { speak, stopSpeaking } from "@/lib/speech";
+import { bgm, sfx } from "@/lib/sfx";
 import { useVoiceInput } from "@/lib/useVoiceInput";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -37,7 +38,7 @@ export function VoiceArena({ worldId }: { worldId: string }) {
 
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; stopSpeaking(); };
+    return () => { alive.current = false; stopSpeaking(); bgm.stop(); };
   }, []);
 
   const scene = world.scenes[sceneId];
@@ -45,7 +46,9 @@ export function VoiceArena({ worldId }: { worldId: string }) {
   const say = useCallback(async (text: string, m: CharacterMood = "talking") => {
     setBubble(text);
     setMood(m);
+    bgm.level(0.35); // duck music under the character's voice
     await speak(text, KID_VOICE);
+    bgm.level(1);
     if (alive.current) setMood("idle");
   }, []);
 
@@ -63,6 +66,7 @@ export function VoiceArena({ worldId }: { worldId: string }) {
     const res = evaluateTurn(scene, text, confidence);
     if (!res.option || !res.score) {
       setHeardMiss(text);
+      sfx.tryAgain();
       const line = RETRY_LINES[retryIdx.current++ % RETRY_LINES.length];
       await say(line, "thinking");
       return;
@@ -71,22 +75,30 @@ export function VoiceArena({ worldId }: { worldId: string }) {
     setAttempt({ option: res.option, score: res.score, heard: text });
     setBestStars((b) => Math.max(b, res.score!.stars));
     setPhase("feedback");
+    if (res.score.stars >= 3) sfx.stars(res.score.stars); else sfx.tryAgain();
     setMood(res.score.stars >= 3 ? "happy" : "idle");
     setBubble(res.score.stars >= 4 ? "Super! 🌟" : res.score.stars >= 3 ? "Good job! 👍" : "Nice try! Listen and say it again. 👂");
   });
+
+  useEffect(() => { bgm.level(voice.status === "listening" ? 0 : 1); }, [voice.status]);
 
   const fallback = voice.supported === false || voice.error === "not-allowed" || voice.error === "unsupported";
 
   const advance = useCallback(async (option: SceneOption, stars: number) => {
     setPhase("reply");
+    sfx.stars(Math.min(stars, 1));
     setEarned((e) => [...e, stars]);
     progressActions.addStars(stars);
     await say(option.reply, "happy");
     if (!alive.current) return;
     if (option.next === "end") {
+      bgm.stop();
+      sfx.fanfare();
+      setTimeout(() => sfx.sparkle(), 1300);
       setPhase("done");
       setMood("happy");
     } else {
+      sfx.whoosh();
       await playScene(option.next);
     }
   }, [playScene, say]);
@@ -104,6 +116,7 @@ export function VoiceArena({ worldId }: { worldId: string }) {
   const restart = () => {
     savedRef.current = false;
     setEarned([]);
+    bgm.start(world.id);
     void playScene(world.start);
   };
 
@@ -137,7 +150,7 @@ export function VoiceArena({ worldId }: { worldId: string }) {
             <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="flex flex-col items-center gap-4">
               <div className="text-7xl">{world.emoji}</div>
               <h1 className="text-center text-4xl font-black text-white drop-shadow">{world.title}</h1>
-              <Button size="lg" variant="success" onClick={() => playScene(world.start)}>
+              <Button size="lg" variant="success" onClick={() => { bgm.start(world.id); void playScene(world.start); }}>
                 ▶️ Start!
               </Button>
             </motion.div>

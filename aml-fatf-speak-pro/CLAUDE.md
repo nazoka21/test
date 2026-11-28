@@ -62,3 +62,7 @@ Speech: `/api/stt` (Whisper) or OpenAI Realtime via ephemeral token from `/api/r
 ## Stage 3
 Supabase: `profiles`, `sessions (id, user_id, scenario_id, difficulty, messages jsonb, analysis jsonb, created_at)`,
 `glossary_progress (user_id, term_id)`, RLS `user_id = auth.uid()`. Implement `Repository` in `store.ts`.
+
+## Sound design (`src/lib/sfx.ts`)
+Restrained synthesized call cues only (ringback, connect, incoming, sent, hint, hang-up); no music.
+Toggle via the bell button in the call header (persisted).
