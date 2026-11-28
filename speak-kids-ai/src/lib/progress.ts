@@ -13,11 +13,14 @@ export interface KidsProgress {
   worldRuns: Record<string, number>;
   stickers: string[];
   soundBest: Record<string, number>; // `${soundId}:${itemIndex}` → best stars
+  chunks: string[]; // speech patterns the child has used ("Can I have …?")
+  weakSounds: Record<string, number>; // soundId → times it was unclear (Sound Lab suggestions)
+  lessonDays: string[]; // YYYY-MM-DD of finished lessons (short daily sessions)
   updatedAt: string;
 }
 
 const EMPTY: KidsProgress = {
-  version: 1, totalStars: 0, worldBest: {}, worldRuns: {}, stickers: [], soundBest: {}, updatedAt: "",
+  version: 1, totalStars: 0, worldBest: {}, worldRuns: {}, stickers: [], soundBest: {}, chunks: [], weakSounds: {}, lessonDays: [], updatedAt: "",
 };
 
 export interface ProgressRepository {
@@ -80,12 +83,23 @@ export const progressActions = {
     const k = `${soundId}:${index}`;
     set((p) => {
       const prev = p.soundBest[k] ?? 0;
+      const weak = p.weakSounds[soundId] ?? 0;
       return {
         ...p,
+        weakSounds: stars >= 4 && weak > 0 ? { ...p.weakSounds, [soundId]: weak - 1 } : p.weakSounds,
         totalStars: p.totalStars + Math.max(0, stars - prev),
         soundBest: { ...p.soundBest, [k]: Math.max(prev, stars) },
       };
     });
+  },
+  finishLesson(chunks: string[], weak: string[]) {
+    const today = dayKey(new Date());
+    set((p) => ({
+      ...p,
+      chunks: Array.from(new Set([...p.chunks, ...chunks])),
+      weakSounds: weak.reduce((acc, s) => ({ ...acc, [s]: (acc[s] ?? 0) + 1 }), { ...p.weakSounds }),
+      lessonDays: p.lessonDays.includes(today) ? p.lessonDays : [...p.lessonDays, today].slice(-60),
+    }));
   },
   unlockSticker(id: string) {
     set((p) => (p.stickers.includes(id) ? p : { ...p, stickers: [...p.stickers, id] }));
@@ -94,3 +108,17 @@ export const progressActions = {
     set(() => EMPTY);
   },
 };
+
+export function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Consecutive days with a finished lesson, ending today or yesterday. */
+export function streak(days: string[]): number {
+  const set = new Set(days);
+  const d = new Date();
+  if (!set.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}

@@ -7,6 +7,7 @@ import { Stars } from "@/components/Stars";
 import { MicButton } from "@/components/MicButton";
 import { MicNotice } from "@/components/MicNotice";
 import { WordFeedback } from "@/components/WordFeedback";
+import { MouthDiagram } from "@/components/MouthDiagram";
 import { Button } from "@/components/ui/button";
 import { MASTERY_STARS, SOUNDS } from "@/data/sounds";
 import { progressActions, useProgress } from "@/lib/progress";
@@ -18,10 +19,19 @@ import { cn } from "@/lib/utils";
 
 export default function SoundLabPage() {
   const p = useProgress();
-  const [soundId, setSoundId] = useState(SOUNDS[0].id);
+  const [soundId, setSoundId] = useState<string>(SOUNDS[0].id);
   const [index, setIndex] = useState(0);
   const [result, setResult] = useState<{ score: PhraseScore; heard: string } | null>(null);
   const [newSticker, setNewSticker] = useState<string | null>(null);
+
+  // Deep link from lessons: /sound-lab?s=th-voiceless; otherwise start with the most-needed sound.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("s");
+    const weakest = Object.entries(p.weakSounds).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const pick = SOUNDS.find((s) => s.id === fromUrl) ?? SOUNDS.find((s) => s.id === weakest);
+    if (pick) setSoundId(pick.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const sound = SOUNDS.find((s) => s.id === soundId)!;
   const item = sound.items[index];
@@ -65,14 +75,18 @@ export default function SoundLabPage() {
                 s.id === soundId ? "bg-white text-fuchsia-700" : "bg-white/30 text-white",
               )}
             >
-              {s.ipa} {p.stickers.includes(s.sticker.id) && s.sticker.emoji}
+              {s.ipa} {p.stickers.includes(s.sticker.id) ? s.sticker.emoji : (p.weakSounds[s.id] ?? 0) > 0 ? "👀" : ""}
             </button>
           ))}
         </div>
 
         <div className="mx-4 flex flex-col items-center gap-5 rounded-[2rem] bg-white/95 p-6 shadow-xl">
-          <div className="flex items-center gap-3 rounded-2xl bg-fuchsia-50 px-4 py-2 text-xl font-bold text-fuchsia-800">
-            <span className="text-4xl">{sound.tipEmoji}</span> {sound.tip}
+          <div className="flex w-full flex-col items-center gap-3 rounded-2xl bg-fuchsia-50 p-3 sm:flex-row sm:justify-center">
+            <MouthDiagram sound={sound.id} size={170} />
+            <div className="text-center sm:text-left">
+              <div className="text-2xl font-black text-fuchsia-800">{sound.image}</div>
+              <div className="text-xl font-bold text-fuchsia-700">{sound.tipEmoji} {sound.tip}</div>
+            </div>
           </div>
 
           <div className="flex gap-2">

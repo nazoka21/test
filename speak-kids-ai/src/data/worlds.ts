@@ -1,5 +1,10 @@
 import type { World } from "./types";
 
+/**
+ * Each world = one 5–8 minute lesson: 3–4 story steps + a free mini-scene.
+ * Every scene follows the loop: story → model → shadow → speech action → reward.
+ * Options reuse the scene's chunk so the child speaks in whole phrases from day one.
+ */
 export const WORLDS: World[] = [
   {
     id: "space",
@@ -8,48 +13,70 @@ export const WORLDS: World[] = [
     character: { name: "Zip", emoji: "🤖" },
     theme: { from: "from-indigo-500", to: "to-violet-700", accent: "bg-indigo-500" },
     sticker: { id: "sticker-rocket", emoji: "🚀", name: "Rocket" },
-    start: "hello",
+    start: "rocket",
     scenes: {
-      hello: {
-        id: "hello",
-        line: "Hello! I am Zip, a space robot. Are you ready to fly?",
-        visual: "🤖🚀",
+      rocket: {
+        id: "rocket",
+        line: "Hello! I am Zip. Oh no, my rocket is broken!",
+        visual: "🤖🚀💥",
+        model: { phrase: "Let's fix the rocket!", focus: "r" },
+        chunk: "Let's …!",
         options: [
-          { say: "Yes, I am ready!", emoji: "👍", keywords: ["yes", "ready"], reply: "Great! Three, two, one... go!", next: "planets" },
-          { say: "Wait a minute!", emoji: "✋", keywords: ["wait", "minute"], reply: "Okay! Put on your helmet.", next: "helmet" },
+          { say: "Let's fix the rocket!", emoji: "🔧", keywords: ["fix", "rocket"], reply: "Yes! Let's fix it! I need a tool.", next: "tools" },
+          { say: "Let's fix it together!", emoji: "🤝", keywords: ["together"], reply: "Together! What a team! I need a tool.", next: "tools" },
         ],
+        oops: { emoji: "🍕", line: "Pizza? Ha-ha! We can not fix a rocket with pizza! Say it again!" },
       },
-      helmet: {
-        id: "helmet",
-        line: "Your helmet is on. Are you ready now?",
-        visual: "👩‍🚀",
-        options: [{ say: "Yes, let's go!", emoji: "🚀", keywords: ["yes", "go"], reply: "Whoosh! We are in space!", next: "planets" }],
-      },
-      planets: {
-        id: "planets",
-        line: "Look! Two planets. Which one do we visit?",
-        visual: "🔴 🪐 🔵",
+      tools: {
+        id: "tools",
+        line: "Look! A red tool and a blue tool. Ask me for one!",
+        visual: "🔴🔨  🔵🔧",
+        model: { phrase: "Can I have the red one?", focus: "ae" },
+        chunk: "Can I have …?",
         options: [
-          { say: "The red planet!", emoji: "🔴", keywords: ["red"], reply: "The red planet. Hold on tight!", next: "red" },
-          { say: "The blue planet!", emoji: "🔵", keywords: ["blue"], reply: "The blue planet. Here we go!", next: "blue" },
+          { say: "Can I have the red one?", emoji: "🔴", keywords: ["red"], reply: "Here you are! The red hammer. Bang, bang!", next: "fly" },
+          { say: "Can I have the blue one?", emoji: "🔵", keywords: ["blue"], reply: "Here you are! The blue wrench. Twist, twist!", next: "fly" },
         ],
+        oops: { emoji: "🧦", line: "A sock? Hee-hee! A sock is not a tool! Try again!" },
       },
-      red: {
-        id: "red",
-        line: "It is hot here! I see a little alien. Say hello!",
-        visual: "🌋👽",
+      fly: {
+        id: "fly",
+        line: "The rocket is fixed! Where do we fly?",
+        visual: "🚀✨",
+        model: { phrase: "Let's fly to the moon!", focus: "th-voiced" },
+        chunk: "Let's …!",
         options: [
-          { say: "Hello, little alien!", emoji: "👋", keywords: ["hello", "alien"], reply: "The alien is happy! It gives you a star!", next: "end" },
-          { say: "How are you?", emoji: "😊", keywords: ["how", "are", "you"], reply: "The alien says: I am fine, thank you!", next: "end" },
+          { say: "Let's fly to the moon!", emoji: "🌙", keywords: ["moon"], reply: "To the moon! Three, two, one... whoosh!", next: "moon" },
+          { say: "Let's fly to the stars!", emoji: "⭐", keywords: ["stars", "star"], reply: "To the stars! Three, two, one... whoosh!", next: "stars" },
         ],
+        oops: { emoji: "🛁", line: "To the bathtub? Ha-ha! Rockets don't fly to bathtubs! Say it again!" },
       },
-      blue: {
-        id: "blue",
-        line: "Brr, it is cold! I see three moons. Can you count them?",
-        visual: "🌙🌙🌙",
-        options: [{ say: "One, two, three!", emoji: "3️⃣", keywords: ["one", "two", "three"], reply: "Perfect counting! You are a space star!", next: "end" }],
+      moon: {
+        id: "moon",
+        line: "We are on the moon! Look, a little alien. Say hello!",
+        visual: "🌙👽",
+        model: { phrase: "Hello! What is your name?", focus: "w" },
+        chunk: "What is …?",
+        options: [
+          { say: "Hello! What is your name?", emoji: "👋", keywords: ["name"], reply: "The alien says: My name is Blip! Nice to meet you!", next: "end" },
+          { say: "Hello! How are you?", emoji: "😊", keywords: ["how", "are"], reply: "The alien says: I am fine, thank you!", next: "end" },
+        ],
+        oops: { emoji: "🦆", line: "Quack? The alien is not a duck! Ha-ha! Try again!" },
+      },
+      stars: {
+        id: "stars",
+        line: "Wow, so many stars! Let's count them.",
+        visual: "⭐⭐⭐",
+        model: { phrase: "One, two, three stars!", focus: "th-voiceless" },
+        chunk: "One, two, three …!",
+        options: [{ say: "One, two, three stars!", emoji: "3️⃣", keywords: ["three", "stars", "one", "two"], reply: "Perfect counting! You are a space star!", next: "end" }],
+        oops: { emoji: "🐸", line: "Ribbit? A frog in space? Ha-ha! Count again!" },
       },
     },
+    freeTalk: [
+      { q: "What color is your rocket?", visual: "🚀🎨", hint: "My rocket is …" },
+      { q: "What do you like?", visual: "💭", hint: "I like …" },
+    ],
   },
   {
     id: "forest",
@@ -62,44 +89,51 @@ export const WORLDS: World[] = [
     scenes: {
       welcome: {
         id: "welcome",
-        line: "Hoo-hoo! Welcome to the Magic Forest. I am Luna the owl.",
-        visual: "🦉🌲🌲",
+        line: "Hoo-hoo! I am Luna the owl. Welcome to the magic forest!",
+        visual: "🦉🌲✨",
+        model: { phrase: "Look at the big tree!", focus: "th-voiced" },
+        chunk: "Look at the …!",
         options: [
-          { say: "Hello, Luna!", emoji: "👋", keywords: ["hello", "luna", "hi"], reply: "Hello, my friend! Follow me.", next: "path" },
-          { say: "Nice to meet you!", emoji: "🤝", keywords: ["nice", "meet"], reply: "Nice to meet you too! Follow me.", next: "path" },
+          { say: "Look at the big tree!", emoji: "🌳", keywords: ["tree"], reply: "Yes! A big, old tree. It has a door!", next: "door" },
+          { say: "Look at the little bird!", emoji: "🐦", keywords: ["bird"], reply: "Yes! A little bird. It looks sad.", next: "bird" },
         ],
+        oops: { emoji: "🍦", line: "An ice cream? In the forest? Ha-ha! Look again!" },
       },
-      path: {
-        id: "path",
-        line: "There are two paths. Left or right?",
-        visual: "⬅️ 🌲 ➡️",
-        options: [
-          { say: "Let's go left!", emoji: "⬅️", keywords: ["left"], reply: "Left it is! I hear water.", next: "river" },
-          { say: "Let's go right!", emoji: "➡️", keywords: ["right"], reply: "Right it is! I see a big tree.", next: "tree" },
-        ],
+      door: {
+        id: "door",
+        line: "This is a magic door. It opens with magic words!",
+        visual: "🌳🚪",
+        model: { phrase: "Thank you, magic tree!", focus: "th-voiceless" },
+        chunk: "Thank you, …!",
+        options: [{ say: "Thank you, magic tree!", emoji: "🙏", keywords: ["thank", "tree"], reply: "Creak! The door is open! I see a box.", next: "box" }],
+        oops: { emoji: "🥔", line: "Potato? Ha-ha! That is not a magic word! Try again!" },
       },
-      river: {
-        id: "river",
-        line: "A big river! The frog can help us. Ask him nicely.",
-        visual: "🌊🐸",
-        options: [{ say: "Please help us, Mister Frog!", emoji: "🐸", keywords: ["please", "help", "frog"], reply: "Ribbit! Jump on the leaves!", next: "treasure" }],
+      bird: {
+        id: "bird",
+        line: "The little bird is sad. It wants water.",
+        visual: "🐦💧",
+        model: { phrase: "Here is some water!", focus: "w" },
+        chunk: "Here is …!",
+        options: [{ say: "Here is some water!", emoji: "💧", keywords: ["water"], reply: "Tweet, tweet! The bird is happy! It shows us a box.", next: "box" }],
+        oops: { emoji: "🧃", line: "Juice? Hee-hee! Birds like water! Say it again!" },
       },
-      tree: {
-        id: "tree",
-        line: "A magic tree! It opens a door if you say: thank you, tree!",
-        visual: "🌳✨",
-        options: [{ say: "Thank you, tree!", emoji: "🙏", keywords: ["thank", "tree"], reply: "The door is open! Let's go in.", next: "treasure" }],
-      },
-      treasure: {
-        id: "treasure",
-        line: "We found a treasure box! What is inside?",
+      box: {
+        id: "box",
+        line: "A treasure box! What do we do?",
         visual: "🧰✨",
+        model: { phrase: "Let's open the box!", focus: "th-voiced" },
+        chunk: "Let's …!",
         options: [
-          { say: "Three gold stars!", emoji: "⭐", keywords: ["three", "gold", "stars", "star"], reply: "Wow! Three gold stars for you!", next: "end" },
-          { say: "A big rainbow!", emoji: "🌈", keywords: ["rainbow"], reply: "A rainbow! The forest is so happy!", next: "end" },
+          { say: "Let's open the box!", emoji: "🔓", keywords: ["open", "box"], reply: "Wow! Three gold stars inside. For you!", next: "end" },
+          { say: "Let's look inside!", emoji: "👀", keywords: ["look", "inside"], reply: "Wow! A rainbow inside. So pretty!", next: "end" },
         ],
+        oops: { emoji: "🧦", line: "A sock? Hee-hee! Socks don't open boxes! Try again!" },
       },
     },
+    freeTalk: [
+      { q: "What animal do you like?", visual: "🦊🐰🐻", hint: "I like …" },
+      { q: "Where is the owl?", visual: "🌳🦉", hint: "The owl is in the …" },
+    ],
   },
   {
     id: "pets",
@@ -112,38 +146,51 @@ export const WORLDS: World[] = [
     scenes: {
       shop: {
         id: "shop",
-        line: "Welcome to my pet shop! What pet do you want?",
+        line: "Welcome to my pet shop! Look at all the pets!",
         visual: "🏪🐶🐰",
+        model: { phrase: "Can I have a rabbit?", focus: "ae" },
+        chunk: "Can I have …?",
         options: [
-          { say: "I want a puppy!", emoji: "🐶", keywords: ["puppy", "dog"], reply: "Here is a little puppy! Woof!", next: "puppy" },
-          { say: "I want a rabbit!", emoji: "🐰", keywords: ["rabbit", "bunny"], reply: "Here is a fluffy rabbit!", next: "rabbit" },
+          { say: "Can I have a puppy?", emoji: "🐶", keywords: ["puppy", "dog"], reply: "Here is a little puppy! Woof, woof!", next: "puppy" },
+          { say: "Can I have a rabbit?", emoji: "🐰", keywords: ["rabbit", "bunny"], reply: "Here is a fluffy rabbit! Hop, hop!", next: "rabbit" },
         ],
+        oops: { emoji: "🐊", line: "A crocodile? Ha-ha! No crocodiles in my shop! Try again!" },
       },
       puppy: {
         id: "puppy",
-        line: "This puppy is very happy! What color is it?",
-        visual: "🐕",
-        options: [
-          { say: "It is brown and white.", emoji: "🤎🤍", keywords: ["brown", "white"], reply: "Yes! Brown and white. So cute!", next: "name" },
-          { say: "It is black.", emoji: "🖤", keywords: ["black"], reply: "Yes! A black puppy. So cute!", next: "name" },
-        ],
+        line: "The puppy is hungry. Give it some food!",
+        visual: "🐕🥣",
+        model: { phrase: "Here is a crunchy bone!", focus: "r" },
+        chunk: "Here is …!",
+        options: [{ say: "Here is a crunchy bone!", emoji: "🦴", keywords: ["bone"], reply: "Crunch, crunch! The puppy loves it!", next: "name" }],
+        oops: { emoji: "🎩", line: "A hat? Ha-ha! Puppies don't eat hats! Say it again!" },
       },
       rabbit: {
         id: "rabbit",
-        line: "The rabbit is hungry. What does it eat?",
-        visual: "🐇❓",
-        options: [{ say: "It eats carrots!", emoji: "🥕", keywords: ["carrot", "carrots"], reply: "Crunch, crunch! The rabbit loves carrots!", next: "name" }],
+        line: "The rabbit is hungry. Give it some food!",
+        visual: "🐇🥣",
+        model: { phrase: "Here is a carrot!", focus: "r" },
+        chunk: "Here is …!",
+        options: [{ say: "Here is a carrot!", emoji: "🥕", keywords: ["carrot", "carrots"], reply: "Crunch, crunch! The rabbit loves carrots!", next: "name" }],
+        oops: { emoji: "🧸", line: "A teddy bear? Hee-hee! Rabbits don't eat teddy bears! Try again!" },
       },
       name: {
         id: "name",
         line: "Your pet needs a name. Lucky or Sunny?",
         visual: "🍀 ☀️",
+        model: { phrase: "Its name is Lucky!" },
+        chunk: "Its name is …!",
         options: [
-          { say: "Its name is Lucky!", emoji: "🍀", keywords: ["lucky"], reply: "Lucky! What a lovely name. Thank you for visiting!", next: "end" },
-          { say: "Its name is Sunny!", emoji: "☀️", keywords: ["sunny"], reply: "Sunny! What a lovely name. Thank you for visiting!", next: "end" },
+          { say: "Its name is Lucky!", emoji: "🍀", keywords: ["lucky"], reply: "Lucky! What a lovely name!", next: "end" },
+          { say: "Its name is Sunny!", emoji: "☀️", keywords: ["sunny"], reply: "Sunny! What a lovely name!", next: "end" },
         ],
+        oops: { emoji: "🍌", line: "Banana? Ha-ha! That is a funny name! Say it again!" },
       },
     },
+    freeTalk: [
+      { q: "What pet do you like?", visual: "🐶🐱🐹", hint: "I like …" },
+      { q: "What color is your pet?", visual: "🎨🐾", hint: "My pet is …" },
+    ],
   },
 ];
 

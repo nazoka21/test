@@ -15,7 +15,9 @@ shadcn-style primitives in `src/components/ui` (cva + tailwind-merge). Stage 1 =
 ## Structure
 ```
 src/app/                    routes: / (quest map), /world/[worldId] (Voice Arena), /sound-lab, /stickers
-src/components/VoiceArena   quest state machine: intro → speaking → turn → feedback → reply → done
+src/components/VoiceArena   lesson state machine (see Lesson loop below)
+src/components/MouthDiagram animated front-view mouth per sound (lips / teeth / tongue)
+src/lib/lesson.ts           rhythm check, focus-sound detection, free-talk replies with recasting
 src/components/ui           primitives (Button). Kid sizing: min-h 52–60px, text-lg+
 src/data/worlds.ts          quests as scene graphs (scene → options → next | "end")
 src/data/sounds.ts          Sound Lab targets (/θ/ /ð/ /r/ /w/ /æ/)
@@ -24,6 +26,19 @@ src/lib/scoring.ts          word-level alignment → WordScore[], accuracy %, 1�
 src/lib/engine.ts           branch matching + turn evaluation (UI-independent)
 src/lib/progress.ts         ProgressRepository (localStorage now) + useProgress hook
 ```
+
+## Lesson loop (methodology — keep it)
+One world = one 5–8 min lesson: 3–4 story steps + free mini-scene. Each step:
+1. **Story** — character line + big picture, no translation.
+2. **Model** — chunk phrase (3–6 words) at slow pace + `MouthDiagram` and image tip for `model.focus`.
+3. **Echo (shadowing)** — `scorePhrase` + `rhythmOf` (🐇 / 🎵 / 🐢). Weak focus sound → gentle hint.
+4. **Talk** — child picks a reply built on the scene `chunk`; it moves the plot. Not understood →
+   `oops`: the character funnily brings the wrong thing and asks again (safe error, never a fail).
+5. **Reward** — stars = avg(echo best, talk), word highlights, Sound Lab link if the focus sound was weak.
+Then **Free talk**: 2 open questions; any English counts; short answers are praised and recast into
+the full chunk (`respondFree`). Summary shows new chunks, sounds to practise, sticker, day streak 🔥.
+Content rules: every scene needs `model`, `chunk`, `oops`; options reuse the chunk; `focus` must occur
+in the model phrase (check with `hasSound`).
 
 ## Product rules (non-negotiable)
 1. **Zero-Russian policy**: no Russian (or other L1) text anywhere in the UI or prompts. Explain with emoji,

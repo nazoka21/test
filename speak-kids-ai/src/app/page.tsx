@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { TopBar } from "@/components/TopBar";
 import { Stars } from "@/components/Stars";
 import { WORLDS, maxScenes } from "@/data/worlds";
-import { useProgress } from "@/lib/progress";
+import { streak, useProgress } from "@/lib/progress";
 import { cn } from "@/lib/utils";
 import { sfx } from "@/lib/sfx";
 
@@ -14,6 +14,11 @@ export default function HomePage() {
     <main className="mx-auto min-h-screen max-w-5xl bg-gradient-to-b from-sky-400 to-sky-300 pb-10">
       <TopBar back={false} />
       <h1 className="px-4 text-center text-4xl font-black text-white drop-shadow sm:text-5xl">Choose your quest!</h1>
+      <div className="mt-3 flex flex-wrap justify-center gap-2 px-4 text-lg font-black">
+        <span className="rounded-full bg-white/90 px-4 py-1.5 text-orange-600 shadow">🔥 {streak(p.lessonDays)} day{streak(p.lessonDays) === 1 ? "" : "s"}</span>
+        <span className="rounded-full bg-white/90 px-4 py-1.5 text-sky-700 shadow">🧩 {p.chunks.length} phrases</span>
+        <span className="rounded-full bg-white/90 px-4 py-1.5 text-slate-600 shadow">⏱️ 5 min a day</span>
+      </div>
       <div className="grid gap-5 p-4 sm:grid-cols-3">
         {WORLDS.map((w, i) => {
           const best = p.worldBest[w.id] ?? 0;
