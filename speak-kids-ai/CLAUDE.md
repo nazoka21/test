@@ -1,0 +1,57 @@
+# SpeakKids AI — CLAUDE.md
+
+Voice-first English immersion for kids 7–11: quests with a talking character, pronunciation
+feedback, Sound Lab for accent-prone sounds, stars & stickers.
+
+## Stack
+Next.js 15 (App Router) · TypeScript strict · Tailwind 3 · framer-motion · lucide-react ·
+shadcn-style primitives in `src/components/ui` (cva + tailwind-merge). Stage 1 = no backend.
+
+## Commands
+- `npm run dev` — local dev (mic requires `localhost` or HTTPS)
+- `npm run typecheck` — must pass before commit
+- `npm run build` — acceptance gate for every stage
+
+## Structure
+```
+src/app/                    routes: / (quest map), /world/[worldId] (Voice Arena), /sound-lab, /stickers
+src/components/VoiceArena   quest state machine: intro → speaking → turn → feedback → reply → done
+src/components/ui           primitives (Button). Kid sizing: min-h 52–60px, text-lg+
+src/data/worlds.ts          quests as scene graphs (scene → options → next | "end")
+src/data/sounds.ts          Sound Lab targets (/θ/ /ð/ /r/ /w/ /æ/)
+src/lib/speech.ts           Web Speech API wrappers (recognition + TTS). Swappable layer.
+src/lib/scoring.ts          word-level alignment → WordScore[], accuracy %, 1–5 stars
+src/lib/engine.ts           branch matching + turn evaluation (UI-independent)
+src/lib/progress.ts         ProgressRepository (localStorage now) + useProgress hook
+```
+
+## Product rules (non-negotiable)
+1. **Zero-Russian policy**: no Russian (or other L1) text anywhere in the UI or prompts. Explain with emoji,
+   pictures, simple English synonyms and audio.
+2. Character lines: max 2 short sentences, A1–A2 vocabulary, present tense preferred.
+3. Never punish: lowest result is 1 star + "Nice try!". Always offer Listen 🔊 and Again 🔁.
+4. Every interactive element ≥ 48px (prefer 56px). Minimal small text.
+5. Mic denied / unsupported → tap-the-picture fallback (1 star), never a dead end.
+6. TTS calls must never block the UI (`speak()` has a timeout and never rejects).
+
+## Adding content
+- New world: add a `World` to `src/data/worlds.ts` — every `next` must be a scene id or `"end"`;
+  `keywords` must disambiguate options within a scene. Add the sticker; the stickers page picks it up.
+- New sound: add to `SOUNDS`; 3 words + 1 short phrase; tip in ≤ 10 simple English words.
+
+## Stage 2 plan (real voice + assessment)
+- Route handlers (server only, keys from env, never `NEXT_PUBLIC_`):
+  - `POST /api/assess` → Azure Pronunciation Assessment (audio + reference text) → map to `PhraseScore`
+    (phoneme accuracy → word status: ≥80 good, ≥50 close, else missed).
+  - `POST /api/tts` → ElevenLabs / OpenAI TTS child-friendly voice; `speech.ts#speak` plays returned audio.
+  - `POST /api/kids/dialogue` → LLM for free-talk scenes; keep scripted graph as fallback.
+- System prompt for the character LLM:
+  > You are {name}, a friendly {creature} in "{world}". You talk to a child aged 7–11 who is learning English.
+  > Speak ONLY English. Max 2 short sentences, A1–A2 words. Be warm and playful. Never correct grammar
+  > explicitly; instead recast the child's phrase correctly. Always end with a simple question or invitation
+  > to say something. Never ask for personal data (full name, address, school, photos).
+- Child safety: no personal data collection, no free-text chat with strangers, no external links in lessons.
+
+## Stage 3 plan (persistence)
+Implement `ProgressRepository` with Supabase (`kids_profiles`, `kids_progress` JSONB, RLS by parent auth user).
+Swap the `repo` constant in `src/lib/progress.ts`; components stay unchanged.

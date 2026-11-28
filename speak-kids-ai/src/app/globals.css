@@ -1,0 +1,6 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { min-height: 100%; }
+body { @apply bg-sky-400 text-slate-800 antialiased; -webkit-tap-highlight-color: transparent; }
