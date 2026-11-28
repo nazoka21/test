@@ -1,0 +1,277 @@
+<title>Speak Apps Sound Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: two stacked "consoles" — playful kids board, then a sober call-cue strip for Pro. */
+:root {
+  --bg: #eef4fb; --surface: #ffffff; --fg: #17233a; --muted: #5b6b85; --line: #d6e0ee;
+  --kids: #0ea5e9; --kids-ink: #ffffff; --space: #6d5ef5; --forest: #0f9f77; --pets: #f08a1c;
+  --navy: #1f355b; --navy-ink: #ffffff; --live: #e0464f;
+  --display: "Nunito", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1424; --surface: #16213a; --fg: #e6edf8; --muted: #9aaac4; --line: #263552;
+  --kids: #38bdf8; --kids-ink: #06222f; --space: #8b7ff9; --forest: #2cc597; --pets: #f6a347;
+  --navy: #9db8e8; --navy-ink: #0d1424; --live: #f2737a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1424; --surface: #16213a; --fg: #e6edf8; --muted: #9aaac4; --line: #263552;
+  --kids: #38bdf8; --kids-ink: #06222f; --space: #8b7ff9; --forest: #2cc597; --pets: #f6a347;
+  --navy: #9db8e8; --navy-ink: #0d1424; --live: #f2737a; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 880px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1 { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 800; font-size: 22px; margin: 0; }
+h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; font-weight: 600; }
+p { margin: 0; color: var(--muted); max-width: 65ch; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: grid; gap: 18px; min-width: 0; }
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+button { font: inherit; cursor: pointer; border: 0; }
+button:focus-visible { outline: 3px solid var(--kids); outline-offset: 2px; }
+.sfx { min-height: 56px; border-radius: 14px; background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+  font-family: var(--display); font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 10px; padding: 0 14px; text-align: left;
+  transition: transform .08s; }
+.sfx:active { transform: scale(.96); }
+.sfx .e { font-size: 24px; }
+.sfx small { display: block; font-family: var(--body); font-weight: 500; font-size: 12px; color: var(--muted); }
+.theme { border-radius: 16px; padding: 16px; color: #fff; display: grid; gap: 10px; }
+.theme.space { background: linear-gradient(135deg, var(--space), #4b3bc9); }
+.theme.forest { background: linear-gradient(135deg, var(--forest), #0b6e58); }
+.theme.pets { background: linear-gradient(135deg, var(--pets), #c85a0c); }
+.theme .t { font-family: var(--display); font-weight: 900; font-size: 20px; display: flex; gap: 8px; align-items: center; }
+.theme .m { font-size: 13px; opacity: .9; }
+.play { min-height: 48px; border-radius: 12px; background: rgba(255,255,255,.95); color: #17233a; font-family: var(--display); font-weight: 900; font-size: 16px; }
+.play[aria-pressed="true"] { background: #17233a; color: #fff; }
+.bars { display: flex; gap: 3px; height: 18px; align-items: flex-end; }
+.bars i { width: 4px; background: rgba(255,255,255,.85); border-radius: 2px; height: 4px; transition: height .1s; }
+.pro .sfx { font-family: var(--body); font-weight: 600; font-size: 14px; border-radius: 10px; }
+.pro h2 { font-family: var(--body); font-weight: 600; font-size: 18px; }
+.cta { min-height: 52px; border-radius: 14px; background: var(--kids); color: var(--kids-ink); font-family: var(--display); font-weight: 900; font-size: 17px; padding: 0 20px; }
+.cta.navy { background: var(--navy); color: var(--navy-ink); font-family: var(--body); font-weight: 600; font-size: 15px; border-radius: 10px; }
+.head { display: grid; gap: 8px; }
+.note { font-size: 13px; }
+audio { width: 100%; }
+.status { font-size: 13px; color: var(--muted); min-height: 1.5em; }
+.status b { color: var(--live); }
+@media (prefers-reduced-motion: reduce) { .sfx, .bars i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <h1>Звуки SpeakKids и Speak Pro</h1>
+    <p>Нажимайте кнопки: каждый звук синтезируется прямо в браузере тем же кодом, что и в приложениях. Включите звук на устройстве.</p>
+  </header>
+
+  <section>
+    <div class="head">
+      <h2>SpeakKids · фоновая музыка миров</h2>
+      <p class="note">В приложении музыка тише, когда говорит персонаж, и молчит, пока слушает микрофон. Кнопка «Голос персонажа» показывает, как она приглушается.</p>
+    </div>
+    <div class="themes">
+      <div class="theme space"><div class="t">🚀 Space Adventure</div><div class="m">Плывущая, космическая · 92 bpm</div><div class="bars" data-bars="space"></div><button class="play" data-theme-id="space" aria-pressed="false">▶ Играть</button></div>
+      <div class="theme forest"><div class="t">🌳 Magic Forest</div><div class="m">Пентатоника, мягкая · 100 bpm</div><div class="bars" data-bars="forest"></div><button class="play" data-theme-id="forest" aria-pressed="false">▶ Играть</button></div>
+      <div class="theme pets"><div class="t">🐾 Pet Shop</div><div class="m">Прыгучая, весёлая · 116 bpm</div><div class="bars" data-bars="pets"></div><button class="play" data-theme-id="pets" aria-pressed="false">▶ Играть</button></div>
+    </div>
+    <div class="row">
+      <button class="sfx" id="duck"><span class="e">🗣️</span><span>Голос персонажа<small>музыка тише на 3 сек</small></span></button>
+      <button class="sfx" id="listen"><span class="e">🎤</span><span>Микрофон слушает<small>музыка молчит 3 сек</small></span></button>
+    </div>
+  </section>
+
+  <section>
+    <div class="head">
+      <h2>SpeakKids · звуковые эффекты</h2>
+      <p class="note">Эффекты, которые ребёнок слышит во время урока.</p>
+    </div>
+    <h3>Интерфейс</h3>
+    <div class="row">
+      <button class="sfx" data-sfx="tap"><span class="e">👆</span><span>Нажатие кнопки</span></button>
+      <button class="sfx" data-sfx="micOn"><span class="e">🎙️</span><span>Микрофон вкл</span></button>
+      <button class="sfx" data-sfx="micOff"><span class="e">⏹️</span><span>Микрофон выкл</span></button>
+      <button class="sfx" data-sfx="whoosh"><span class="e">💨</span><span>Переход сцены</span></button>
+      <button class="sfx" data-sfx="pop"><span class="e">🔊</span><span>Звук вкл</span></button>
+    </div>
+    <h3>Оценка ответа</h3>
+    <div class="row">
+      <button class="sfx" data-stars="3"><span class="e">⭐</span><span>3 звезды<small>«Good job!»</small></span></button>
+      <button class="sfx" data-stars="4"><span class="e">🌟</span><span>4 звезды</span></button>
+      <button class="sfx" data-stars="5"><span class="e">✨</span><span>5 звёзд<small>«Super!»</small></span></button>
+      <button class="sfx" data-sfx="tryAgain"><span class="e">🙈</span><span>Попробуй ещё<small>мягко, без наказания</small></span></button>
+    </div>
+    <h3>Награды</h3>
+    <div class="row">
+      <button class="sfx" data-sfx="sparkle"><span class="e">🎁</span><span>Новый стикер</span></button>
+      <button class="sfx" data-sfx="fanfare"><span class="e">🏆</span><span>Квест пройден</span></button>
+    </div>
+    <div><button class="cta" id="kidsDemo">▶ Проиграть мини-урок целиком</button></div>
+    <div class="status" id="kidsStatus" aria-live="polite"></div>
+  </section>
+
+  <section class="pro">
+    <div class="head">
+      <h2>AML/FATF Speak Pro · звуки звонка</h2>
+      <p class="note">Музыки нет, только короткие тихие сигналы в деловом стиле.</p>
+    </div>
+    <div class="row">
+      <button class="sfx" data-call="ring">📞 Гудки вызова</button>
+      <button class="sfx" data-call="connect">🔗 Соединение</button>
+      <button class="sfx" data-call="incoming">💬 Реплика собеседника</button>
+      <button class="sfx" data-call="sent">➤ Ответ отправлен</button>
+      <button class="sfx" data-call="hint">💡 Подсказка</button>
+      <button class="sfx" data-call="hangup">⏏ Конец звонка</button>
+    </div>
+    <div><button class="cta navy" id="proDemo">▶ Проиграть звонок целиком</button></div>
+  </section>
+
+  <section>
+    <div class="head">
+      <h2>Запись настоящего прохождения</h2>
+      <p class="note">33 секунды из квеста Space Adventure, записанные в браузере во время автотеста. Голоса персонажа и ребёнка в записи нет.</p>
+    </div>
+    <audio controls preload="none" src="kids-sound-demo.mp3"></audio>
+  </section>
+</div>
+
+<script>
+let ctx = null, sfxBus = null, musicBus = null;
+const MUSIC_LEVEL = 0.16;
+function audio() {
+  if (!ctx) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    ctx = new C();
+    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.5; sfxBus.connect(ctx.destination);
+    musicBus = ctx.createGain(); musicBus.gain.value = MUSIC_LEVEL; musicBus.connect(ctx.destination);
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+function note(freq, start, dur, o = {}) {
+  const c = audio(); if (!c) return;
+  const { type = "sine", gain = 0.3, bus = "sfx", slideTo } = o;
+  const osc = c.createOscillator(), g = c.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, start);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, start + dur);
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(gain, start + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  osc.connect(g).connect(bus === "sfx" ? sfxBus : musicBus);
+  osc.start(start); osc.stop(start + dur + 0.05);
+}
+function noise(start, dur, from, to, gain = 0.2) {
+  const c = audio(); if (!c) return;
+  const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+  const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource(); src.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(from, start); f.frequency.exponentialRampToValueAtTime(to, start + dur);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(gain, start + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  src.connect(f).connect(g).connect(sfxBus); src.start(start);
+}
+const N = s => 440 * Math.pow(2, s / 12);
+const C5 = N(3), D5 = N(5), E5 = N(7), G5 = N(10), A5 = N(12), C6 = N(15), E6 = N(19), G6 = N(22);
+const play = fn => { const c = audio(); if (c) fn(c.currentTime + 0.01); };
+
+const sfx = {
+  tap: () => play(t => note(880, t, 0.07, { type: "triangle", gain: 0.18, slideTo: 1320 })),
+  micOn: () => play(t => { note(E5, t, 0.1, { gain: 0.25 }); note(A5, t + 0.08, 0.14, { gain: 0.25 }); }),
+  micOff: () => play(t => { note(A5, t, 0.1, { gain: 0.2 }); note(E5, t + 0.08, 0.14, { gain: 0.2 }); }),
+  stars: n => play(t => { const s = [C6, D5 * 2, E6, G6, C6 * 2];
+    for (let i = 0; i < n; i++) { note(s[i], t + 0.12 + i * 0.13, 0.35, { type: "triangle", gain: 0.25 }); note(s[i] * 2, t + 0.12 + i * 0.13, 0.2, { gain: 0.06 }); } }),
+  tryAgain: () => play(t => { note(G5, t, 0.18, { gain: 0.22, slideTo: E5 }); note(E5, t + 0.18, 0.28, { gain: 0.2, slideTo: C5 }); }),
+  whoosh: () => play(t => noise(t, 0.45, 400, 3200, 0.22)),
+  sparkle: () => play(t => [E6, G6, C6 * 2, E6 * 2, G6 * 2].forEach((f, i) => note(f, t + i * 0.06, 0.25, { gain: 0.12 }))),
+  fanfare: () => play(t => [[C5, 0, .14], [E5, .14, .14], [G5, .28, .14], [C6, .42, .5], [G5, .62, .12], [C6, .76, .7]]
+    .forEach(([f, d, l]) => { note(f, t + d, l, { type: "square", gain: 0.09 }); note(f / 2, t + d, l, { type: "triangle", gain: 0.15 }); })),
+  pop: () => play(t => note(600, t, 0.09, { gain: 0.25, slideTo: 1200 })),
+};
+
+const THEMES = {
+  space: { bpm: 92, lead: "sine", melody: [7,null,14,null,12,null,10,null,7,null,5,null,7,null,null,null], bass: [-14,null,null,null,-9,null,null,null,-12,null,null,null,-7,null,null,null] },
+  forest: { bpm: 100, lead: "triangle", melody: [3,5,7,null,10,null,7,5,3,null,0,null,3,null,null,null], bass: [-21,null,-14,null,-16,null,-9,null,-19,null,-12,null,-21,null,-14,null] },
+  pets: { bpm: 116, lead: "square", melody: [3,null,7,10,null,7,3,null,5,null,8,12,null,8,5,null], bass: [-21,null,-9,null,-21,null,-9,null,-19,null,-7,null,-19,null,-7,null] },
+};
+let timer = 0, current = null, step = 0, nextTime = 0;
+function startMusic(id) {
+  stopMusic(); const c = audio(); if (!c) return;
+  current = id; step = 0; nextTime = c.currentTime + 0.1;
+  musicBus.gain.setTargetAtTime(MUSIC_LEVEL, c.currentTime, 0.1);
+  const th = THEMES[id];
+  timer = setInterval(() => {
+    const sd = 60 / th.bpm / 2;
+    while (nextTime < ctx.currentTime + 0.25) {
+      const i = step % 16, m = th.melody[i], b = th.bass[i];
+      if (m !== null) note(N(m), nextTime, sd * 1.6, { type: th.lead, gain: th.lead === "square" ? 0.07 : 0.16, bus: "music" });
+      if (b !== null) note(N(b), nextTime, sd * 2.5, { type: "triangle", gain: 0.2, bus: "music" });
+      const bars = document.querySelectorAll(`[data-bars="${id}"] i`);
+      const at = nextTime, val = m === null ? 0.2 : 0.4 + ((m + 10) / 30);
+      const idx = step % bars.length;
+      setTimeout(() => { if (bars[idx]) bars[idx].style.height = Math.round(Math.min(1, val) * 18) + "px"; }, Math.max(0, (at - ctx.currentTime) * 1000));
+      step++; nextTime += sd;
+    }
+  }, 60);
+  syncButtons();
+}
+function stopMusic() { clearInterval(timer); timer = 0; current = null; syncButtons();
+  document.querySelectorAll(".bars i").forEach(b => b.style.height = "4px"); }
+function level(l) { if (ctx) musicBus.gain.setTargetAtTime(MUSIC_LEVEL * l, ctx.currentTime, 0.15); }
+function syncButtons() {
+  document.querySelectorAll(".play").forEach(b => { const on = b.dataset.themeId === current;
+    b.setAttribute("aria-pressed", on); b.textContent = on ? "■ Стоп" : "▶ Играть"; });
+}
+document.querySelectorAll(".bars").forEach(el => { for (let i = 0; i < 16; i++) el.appendChild(document.createElement("i")); });
+document.querySelectorAll(".play").forEach(b => b.addEventListener("click", () => current === b.dataset.themeId ? stopMusic() : startMusic(b.dataset.themeId)));
+document.querySelectorAll("[data-sfx]").forEach(b => b.addEventListener("click", () => sfx[b.dataset.sfx]()));
+document.querySelectorAll("[data-stars]").forEach(b => b.addEventListener("click", () => sfx.stars(+b.dataset.stars)));
+
+const status = document.getElementById("kidsStatus");
+document.getElementById("duck").addEventListener("click", () => { if (!current) startMusic("forest"); level(0.35); status.textContent = "Персонаж говорит: музыка приглушена…"; setTimeout(() => { level(1); status.textContent = ""; }, 3000); });
+document.getElementById("listen").addEventListener("click", () => { if (!current) startMusic("forest"); sfx.micOn(); level(0); status.innerHTML = "<b>●</b> Микрофон слушает: музыка выключена…"; setTimeout(() => { sfx.micOff(); level(1); status.textContent = ""; }, 3000); });
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let demoRunning = false;
+document.getElementById("kidsDemo").addEventListener("click", async () => {
+  if (demoRunning) return; demoRunning = true;
+  const say = async (txt, ms) => { status.textContent = txt; level(0.35); await wait(ms); level(1); };
+  startMusic("space"); status.textContent = "🚀 Space Adventure: старт"; await wait(1800);
+  await say("🤖 Zip: «Are you ready to fly?»", 2000);
+  sfx.micOn(); level(0); status.innerHTML = "<b>●</b> Ребёнок отвечает: «Yes, I am ready!»"; await wait(1800); sfx.micOff(); level(1);
+  await wait(300); sfx.stars(5); status.textContent = "⭐⭐⭐⭐⭐ Super!"; await wait(1800);
+  sfx.tap(); await wait(200); sfx.whoosh(); status.textContent = "Переход к следующей сцене"; await wait(1200);
+  await say("🤖 Zip: «Which planet do we visit?»", 1800);
+  sfx.micOn(); level(0); status.innerHTML = "<b>●</b> Ребёнок отвечает неразборчиво…"; await wait(1500); sfx.micOff(); level(1);
+  await wait(300); sfx.tryAgain(); status.textContent = "🙈 «Try again!»"; await wait(1500);
+  sfx.micOn(); level(0); status.innerHTML = "<b>●</b> «The blue planet!»"; await wait(1500); sfx.micOff(); level(1);
+  await wait(300); sfx.stars(4); status.textContent = "⭐⭐⭐⭐ Good job!"; await wait(1800);
+  stopMusic(); sfx.fanfare(); status.textContent = "🏆 Quest complete!"; await wait(1300); sfx.sparkle(); status.textContent = "🏆 Quest complete! 🎁 Новый стикер";
+  await wait(1500); status.textContent = ""; demoRunning = false;
+});
+
+function tone(freq, start, dur, gain = 0.2, type = "sine") {
+  const c = audio(); const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(gain, start + 0.015);
+  g.gain.setValueAtTime(gain, start + Math.max(0.02, dur - 0.04)); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  o.connect(g).connect(sfxBus); o.start(start); o.stop(start + dur + 0.05);
+}
+const call = {
+  ring: () => play(t => { for (const off of [0, 0.9]) { tone(440, t + off, 0.55, 0.12); tone(480, t + off, 0.55, 0.12); } }),
+  connect: () => play(t => { tone(660, t, 0.09, 0.15); tone(990, t + 0.09, 0.14, 0.15); }),
+  incoming: () => play(t => { tone(1046, t, 0.12, 0.07); tone(1318, t + 0.07, 0.18, 0.05); }),
+  sent: () => play(t => tone(1500, t, 0.05, 0.06, "triangle")),
+  hint: () => play(t => { tone(880, t, 0.08, 0.08, "triangle"); tone(1175, t + 0.07, 0.12, 0.08, "triangle"); }),
+  hangup: () => play(t => [620, 520, 420].forEach((f, i) => tone(f, t + i * 0.16, 0.13, 0.13))),
+};
+document.querySelectorAll("[data-call]").forEach(b => b.addEventListener("click", () => call[b.dataset.call]()));
+document.getElementById("proDemo").addEventListener("click", async () => {
+  call.ring(); await wait(1700); call.connect(); await wait(500); call.incoming(); await wait(2200);
+  call.sent(); await wait(900); call.incoming(); await wait(1600); call.hint(); await wait(1500);
+  call.sent(); await wait(900); call.incoming(); await wait(1500); call.hangup();
+});
+</script>
