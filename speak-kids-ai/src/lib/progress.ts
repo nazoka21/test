@@ -6,6 +6,8 @@ import { useSyncExternalStore } from "react";
  * ProgressRepository with Supabase (table `kids_progress`, one JSON row per child profile)
  * and swap `repo` below — components only use the hook + actions.
  */
+export type AgeGroup = "little" | "big"; // 4–6 pre-readers | 7–10 readers
+
 export interface KidsProgress {
   version: 1;
   totalStars: number;
@@ -16,11 +18,14 @@ export interface KidsProgress {
   chunks: string[]; // speech patterns the child has used ("Can I have …?")
   weakSounds: Record<string, number>; // soundId → times it was unclear (Sound Lab suggestions)
   lessonDays: string[]; // YYYY-MM-DD of finished lessons (short daily sessions)
+  ageGroup: AgeGroup | null; // chosen on first launch; changeable in the parent zone
+  dailyLimit: number; // minutes per day, set by the parent
+  minutesByDay: Record<string, number>; // YYYY-MM-DD → minutes spent in lessons
   updatedAt: string;
 }
 
 const EMPTY: KidsProgress = {
-  version: 1, totalStars: 0, worldBest: {}, worldRuns: {}, stickers: [], soundBest: {}, chunks: [], weakSounds: {}, lessonDays: [], updatedAt: "",
+  version: 1, totalStars: 0, worldBest: {}, worldRuns: {}, stickers: [], soundBest: {}, chunks: [], weakSounds: {}, lessonDays: [], ageGroup: null, dailyLimit: 15, minutesByDay: {}, updatedAt: "",
 };
 
 export interface ProgressRepository {
@@ -101,6 +106,16 @@ export const progressActions = {
       lessonDays: p.lessonDays.includes(today) ? p.lessonDays : [...p.lessonDays, today].slice(-60),
     }));
   },
+  setAgeGroup(ageGroup: AgeGroup) {
+    set((p) => ({ ...p, ageGroup }));
+  },
+  setDailyLimit(dailyLimit: number) {
+    set((p) => ({ ...p, dailyLimit }));
+  },
+  addMinutes(minutes: number) {
+    const today = dayKey(new Date());
+    set((p) => ({ ...p, minutesByDay: { ...p.minutesByDay, [today]: Math.round(((p.minutesByDay[today] ?? 0) + minutes) * 10) / 10 } }));
+  },
   unlockSticker(id: string) {
     set((p) => (p.stickers.includes(id) ? p : { ...p, stickers: [...p.stickers, id] }));
   },
@@ -121,4 +136,12 @@ export function streak(days: string[]): number {
   let n = 0;
   while (set.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
+}
+
+export function minutesToday(p: KidsProgress): number {
+  return p.minutesByDay[dayKey(new Date())] ?? 0;
+}
+
+export function restTime(p: KidsProgress): boolean {
+  return minutesToday(p) >= p.dailyLimit;
 }

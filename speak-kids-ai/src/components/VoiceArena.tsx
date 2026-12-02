@@ -6,9 +6,10 @@ import { ArrowRight, CheckCircle2, RotateCcw, Turtle, Volume2 } from "lucide-rea
 import { getSound } from "@/data/sounds";
 import type { SceneOption, SoundId } from "@/data/types";
 import { getWorld, maxScenes } from "@/data/worlds";
-import { matchOption } from "@/lib/engine";
-import { focusIsWeak, respondFree, rhythmOf, RHYTHM_LABEL, type FreeReply, type Rhythm } from "@/lib/lesson";
-import { progressActions, streak, useProgress } from "@/lib/progress";
+import { LITTLE } from "@/data/little";
+import { matchOption, matchShort } from "@/lib/engine";
+import { focusIsWeak, hasSound, respondFree, rhythmOf, RHYTHM_LABEL, type FreeReply, type Rhythm } from "@/lib/lesson";
+import { progressActions, restTime, streak, useProgress } from "@/lib/progress";
 import { scorePhrase, type PhraseScore } from "@/lib/scoring";
 import { bgm, sfx } from "@/lib/sfx";
 import { speak, stopSpeaking } from "@/lib/speech";
@@ -61,6 +62,8 @@ export function VoiceArena({ worldId }: { worldId: string }) {
   const [lessonChunks, setLessonChunks] = useState<string[]>([]);
   const [lessonWeak, setLessonWeak] = useState<SoundId[]>([]);
   const [busy, setBusy] = useState(false);
+  const [oopsCount, setOopsCount] = useState(0);
+  const startedAt = useRef(0);
   const alive = useRef(true);
   const phaseRef = useRef<Phase>("intro");
   phaseRef.current = phase;
@@ -71,7 +74,14 @@ export function VoiceArena({ worldId }: { worldId: string }) {
   }, []);
 
   const scene = world.scenes[sceneId];
-  const focus = scene.model.focus ? getSound(scene.model.focus) : undefined;
+  /** 4–6 mode: same story, 1–3 word phrases, pictures instead of text, every attempt counts. */
+  const little = progress.ageGroup === "little";
+  const shortFor = (id: string) => (little ? LITTLE[world.id]?.[id] : undefined);
+  const modelFor = (id: string) => shortFor(id)?.model ?? world.scenes[id].model.phrase;
+  const sayFor = (o: SceneOption, i: number) => shortFor(sceneId)?.options[i] ?? o.say;
+  const modelPhrase = modelFor(sceneId);
+  const focusId = scene.model.focus && (!little || modelPhrase.split(/\s+/).some((w) => hasSound(w, scene.model.focus!))) ? scene.model.focus : undefined;
+  const focus = focusId ? getSound(focusId) : undefined;
   const question = world.freeTalk[freeIdx];
 
   /** Character speaks; music ducks underneath. */
@@ -104,17 +114,19 @@ export function VoiceArena({ worldId }: { worldId: string }) {
     setWeakFocus(null);
     setOops(null);
     setChoice(null);
+    setOopsCount(0);
     setPhase("story");
     await say(sc.line);
     if (!alive.current) return;
     setPhase("model");
-    setBubble("Listen and look at my mouth!");
+    setBubble(little ? "Listen! 👂" : "Listen and look at my mouth!");
     await new Promise((r) => setTimeout(r, 500));
-    await playModel(sc.model.phrase);
+    await playModel(modelFor(id));
     if (!alive.current) return;
     setPhase("shadow");
     setBubble("Now say it with me! 🦜");
-  }, [playModel, say, world]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playModel, say, world, little]);
 
   const goChoose = useCallback(async () => {
     setPhase("choose");
@@ -154,27 +166,29 @@ export function VoiceArena({ worldId }: { worldId: string }) {
     if (!choice) return;
     if (choice.option.next === "end") {
       sfx.whoosh();
-      if (world.freeTalk.length) await startFree(0);
+      if (world.freeTalk.length && !little) await startFree(0);
       else finish();
     } else {
       sfx.whoosh();
       setSceneNo((n) => n + 1);
       await startScene(choice.option.next);
     }
-  }, [choice, finish, startFree, startScene, world.freeTalk.length]);
+  }, [choice, finish, little, startFree, startScene, world.freeTalk.length]);
 
   /* ---------- voice routing by phase ---------- */
   const voice = useVoiceInput(async ({ text, confidence, durationMs }) => {
     const ph = phaseRef.current;
     if (ph === "shadow") {
-      const score = scorePhrase(scene.model.phrase, text, confidence);
-      const rhythm = rhythmOf(scene.model.phrase, durationMs);
+      const raw = scorePhrase(modelPhrase, text, confidence);
+      // 4–6: any brave attempt earns at least 3 stars — confidence first, precision later.
+      const score = little ? { ...raw, stars: Math.max(3, raw.stars) } : raw;
+      const rhythm = rhythmOf(modelPhrase, durationMs);
       setShadow({ score, heard: text, rhythm });
       setShadowBest((b) => Math.max(b, score.stars));
-      const weak = focusIsWeak(score.words, scene.model.focus);
-      if (weak && scene.model.focus) {
-        setWeakFocus(scene.model.focus);
-        setLessonWeak((w) => (w.includes(scene.model.focus!) ? w : [...w, scene.model.focus!]));
+      const weak = !little && focusIsWeak(score.words, focusId);
+      if (weak && focusId) {
+        setWeakFocus(focusId);
+        setLessonWeak((w) => (w.includes(focusId) ? w : [...w, focusId]));
       }
       setPhase("shadowDone");
       if (score.stars >= 3) { sfx.stars(score.stars); setMood("happy"); } else { sfx.tryAgain(); setMood("idle"); }
@@ -184,8 +198,18 @@ export function VoiceArena({ worldId }: { worldId: string }) {
         : score.stars >= 4 ? "Super echo! 🌟" : score.stars >= 3 ? "Good echo! 👍" : "Nice try! Listen and echo again. 👂",
       );
     } else if (ph === "choose") {
-      const option = matchOption(scene, text);
+      let option: SceneOption | null;
+      if (little) {
+        const shorts = shortFor(sceneId)?.options ?? scene.options.map((o) => o.say);
+        let idx = matchShort(text, shorts);
+        // Second try: accept the attempt (closest option) so a 4-year-old never gets stuck.
+        if (idx < 0 && oopsCount >= 1 && text.trim()) idx = 0;
+        option = idx >= 0 ? scene.options[idx] : null;
+      } else {
+        option = matchOption(scene, text);
+      }
       if (!option) {
+        setOopsCount((n) => n + 1);
         // Safe error + humour: the character "misunderstands" and brings something funny.
         setOops({ emoji: scene.oops.emoji, heard: text });
         sfx.tryAgain();
@@ -193,7 +217,9 @@ export function VoiceArena({ worldId }: { worldId: string }) {
         return;
       }
       setOops(null);
-      const score = scorePhrase(option.say, text, confidence);
+      const target = sayFor(option, scene.options.indexOf(option));
+      const sc = scorePhrase(target, text, confidence);
+      const score = little ? { ...sc, stars: Math.max(3, sc.stars) } : sc;
       await reward(option, score, score.stars);
     } else if (ph === "free") {
       const r = respondFree(question, text);
@@ -218,7 +244,8 @@ export function VoiceArena({ worldId }: { worldId: string }) {
     if (phase === "done" && !savedRef.current) {
       savedRef.current = true;
       progressActions.finishWorld(world.id, total, world.sticker.id);
-      progressActions.finishLesson(lessonChunks, lessonWeak);
+      progressActions.finishLesson(little ? [] : lessonChunks, lessonWeak);
+      if (startedAt.current) progressActions.addMinutes((Date.now() - startedAt.current) / 60000);
     }
   }, [phase, total, world, lessonChunks, lessonWeak]);
 
@@ -228,11 +255,12 @@ export function VoiceArena({ worldId }: { worldId: string }) {
     setLessonChunks([]);
     setLessonWeak([]);
     setSceneNo(1);
+    startedAt.current = Date.now();
     bgm.start(world.id);
     void startScene(world.start);
   };
 
-  const max = maxScenes(world) * 5 + world.freeTalk.length * 3;
+  const max = maxScenes(world) * 5 + (little ? 0 : world.freeTalk.length * 3);
   const trophy = Math.max(1, Math.min(3, Math.round((total / max) * 3)));
   const canTalk = !busy && voice.status !== "listening";
   const mic = (
@@ -284,8 +312,15 @@ export function VoiceArena({ worldId }: { worldId: string }) {
               <div className="text-7xl">{world.emoji}</div>
               <h1 className="text-center text-4xl font-black text-white drop-shadow">{world.title}</h1>
               <div className="flex gap-2 text-3xl" aria-hidden>📖 👂 🦜 💬 ⭐</div>
-              <p className="rounded-full bg-black/20 px-4 py-1 text-lg font-bold text-white">⏱️ 5 min</p>
-              <Button size="lg" variant="success" onClick={begin}>▶️ Start!</Button>
+              <p className="rounded-full bg-black/20 px-4 py-1 text-lg font-bold text-white">⏱️ {little ? "3" : "5"} min {little ? "🐣" : "🚀"}</p>
+              {restTime(progress) ? (
+                <div className="flex flex-col items-center gap-2 rounded-3xl bg-white/95 px-6 py-4 text-center shadow-xl">
+                  <span className="text-6xl">😴</span>
+                  <span className="text-2xl font-black text-slate-700">Time to rest! See you tomorrow!</span>
+                </div>
+              ) : (
+                <Button size="lg" variant="success" onClick={begin}>▶️ Start!</Button>
+              )}
             </motion.div>
           )}
 
@@ -295,11 +330,22 @@ export function VoiceArena({ worldId }: { worldId: string }) {
           {/* 2–3. model + shadow */}
           {(phase === "model" || phase === "shadow" || phase === "shadowDone") && (
             <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="flex w-full max-w-xl flex-col items-center gap-4 rounded-[2rem] bg-white/95 p-5 shadow-xl">
-              <div className="rounded-full bg-sky-100 px-3 py-1 text-base font-black text-sky-700">🧩 {scene.chunk}</div>
-              {phase === "shadowDone" && shadow ? <WordFeedback words={shadow.score.words} /> : (
-                <p className="text-center text-3xl font-black text-slate-800 sm:text-4xl">{scene.model.phrase}</p>
+              {little ? (
+                <button type="button" onClick={() => playModel(modelPhrase)} disabled={busy} aria-label="Listen" className="text-7xl sm:text-8xl">
+                  {scene.visual}
+                </button>
+              ) : (
+                <>
+                  <div className="rounded-full bg-sky-100 px-3 py-1 text-base font-black text-sky-700">🧩 {scene.chunk}</div>
+                  {phase === "shadowDone" && shadow ? <WordFeedback words={shadow.score.words} /> : (
+                    <p className="text-center text-3xl font-black text-slate-800 sm:text-4xl">{modelPhrase}</p>
+                  )}
+                </>
               )}
-              {focus && (
+              {focus && little && (
+                <div className="rounded-2xl bg-fuchsia-50 px-4 py-2 text-3xl" aria-label={focus.image}>{focus.image.split(" ")[0]} {focus.tipEmoji}</div>
+              )}
+              {focus && !little && (
                 <div className="flex w-full flex-col items-center gap-3 rounded-2xl bg-fuchsia-50 p-3 sm:flex-row">
                   <MouthDiagram sound={focus.id} size={130} />
                   <div className="text-center sm:text-left">
@@ -309,7 +355,7 @@ export function VoiceArena({ worldId }: { worldId: string }) {
                 </div>
               )}
               <div className="flex flex-wrap justify-center gap-3">
-                <Button variant="ghost" onClick={() => playModel(scene.model.phrase)} disabled={busy}><Turtle /> Listen</Button>
+                <Button variant="ghost" onClick={() => playModel(modelPhrase)} disabled={busy}><Turtle />{!little && " Listen"}</Button>
                 {phase === "shadowDone" && (
                   <>
                     <Button variant="warm" onClick={() => { setPhase("shadow"); setBubble("Echo again! 🦜"); }}><RotateCcw /> Again</Button>
@@ -320,12 +366,12 @@ export function VoiceArena({ worldId }: { worldId: string }) {
               {phase === "shadowDone" && shadow && (
                 <div className="flex flex-col items-center gap-2">
                   <Stars value={shadow.score.stars} />
-                  <div className="flex flex-wrap justify-center gap-2 text-lg font-extrabold">
+                  {!little && <div className="flex flex-wrap justify-center gap-2 text-lg font-extrabold">
                     <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">{shadow.score.accuracy}%</span>
                     <span className={cn("rounded-full px-3 py-1", shadow.rhythm === "good" ? "bg-lime-100 text-lime-700" : "bg-amber-100 text-amber-700")}>
                       {RHYTHM_LABEL[shadow.rhythm].emoji} {RHYTHM_LABEL[shadow.rhythm].text}
                     </span>
-                  </div>
+                  </div>}
                   <p className="text-base font-bold text-slate-400">👂 “{shadow.heard}”</p>
                 </div>
               )}
@@ -347,18 +393,18 @@ export function VoiceArena({ worldId }: { worldId: string }) {
                 )}
               </AnimatePresence>
               <div className="grid w-full max-w-xl gap-3 sm:grid-cols-2">
-                {scene.options.map((o) => (
+                {scene.options.map((o, i) => (
                   <div key={o.say} className="flex items-center gap-3 rounded-3xl bg-white/95 p-3 shadow-lg">
                     <button
                       type="button"
-                      onClick={() => fallback && canTalk && reward(o, null, 1)}
+                      onClick={() => fallback && canTalk && reward(o, null, little ? 3 : 1)}
                       disabled={!fallback || !canTalk}
                       className={cn("flex flex-1 items-center gap-3 text-left", fallback && "cursor-pointer")}
                     >
-                      <span className="text-5xl">{o.emoji}</span>
-                      <span className="text-xl font-extrabold text-slate-800">{o.say}</span>
+                      <span className={little ? "text-7xl" : "text-5xl"}>{o.emoji}</span>
+                      {!little && <span className="text-xl font-extrabold text-slate-800">{o.say}</span>}
                     </button>
-                    <Button variant="ghost" size="icon" aria-label="Listen" onClick={() => speak(o.say, MODEL_VOICE)}><Volume2 /></Button>
+                    <Button variant="ghost" size="icon" aria-label="Listen" onClick={() => speak(sayFor(o, i), MODEL_VOICE)}><Volume2 /></Button>
                   </div>
                 ))}
               </div>
@@ -371,7 +417,7 @@ export function VoiceArena({ worldId }: { worldId: string }) {
             <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="flex w-full max-w-xl flex-col items-center gap-4 rounded-[2rem] bg-white/95 p-6 shadow-xl">
               <span className="text-6xl">{choice.option.emoji}</span>
               <Stars value={choice.stars} />
-              {choice.score && <WordFeedback words={choice.score.words} />}
+              {choice.score && !little && <WordFeedback words={choice.score.words} />}
               {weakFocus && getSound(weakFocus) && (
                 <Link href={`/sound-lab?s=${weakFocus}`} className="flex items-center gap-3 rounded-2xl bg-fuchsia-100 px-4 py-2 text-lg font-extrabold text-fuchsia-800">
                   <MouthDiagram sound={weakFocus} size={64} />
@@ -411,12 +457,12 @@ export function VoiceArena({ worldId }: { worldId: string }) {
               <h2 className="text-4xl font-black text-slate-800">Lesson complete!</h2>
               <Stars value={trophy} max={3} size="text-6xl" />
               <p className="text-2xl font-black text-amber-600">⭐ +{total}</p>
-              <div className="w-full rounded-2xl bg-sky-50 p-4">
+              {!little && lessonChunks.length > 0 && <div className="w-full rounded-2xl bg-sky-50 p-4">
                 <div className="mb-2 text-lg font-black text-sky-800">🧩 My new phrases</div>
                 <div className="flex flex-wrap justify-center gap-2">
                   {lessonChunks.map((c) => <span key={c} className="rounded-xl bg-white px-3 py-1 text-xl font-extrabold text-sky-700 shadow-sm">{c}</span>)}
                 </div>
-              </div>
+              </div>}
               {lessonWeak.length > 0 && (
                 <div className="flex flex-wrap justify-center gap-2">
                   {lessonWeak.map((s) => (

@@ -1,6 +1,6 @@
 # SpeakKids AI — CLAUDE.md
 
-Voice-first English immersion for kids 7–11: quests with a talking character, pronunciation
+Voice-first English immersion for kids 4–10 (two modes: 🐣 4–6 pre-readers, 🚀 7–10 readers): quests with a talking character, pronunciation
 feedback, Sound Lab for accent-prone sounds, stars & stickers.
 
 ## Stack
@@ -14,7 +14,9 @@ shadcn-style primitives in `src/components/ui` (cva + tailwind-merge). Stage 1 =
 
 ## Structure
 ```
-src/app/                    routes: / (quest map), /world/[worldId] (Voice Arena), /sound-lab, /stickers
+src/app/                    routes: / (age picker on first launch, quest map), /world/[worldId] (Voice Arena),
+                            /sound-lab, /stickers, /parents (parental gate + parent zone, Russian)
+src/data/little.ts          1–3 word phrases per scene for the 4–6 mode (same story graph)
 src/components/VoiceArena   lesson state machine (see Lesson loop below)
 src/components/MouthDiagram animated front-view mouth per sound (lips / teeth / tongue)
 src/lib/lesson.ts           rhythm check, focus-sound detection, free-talk replies with recasting
@@ -40,9 +42,16 @@ the full chunk (`respondFree`). Summary shows new chunks, sounds to practise, st
 Content rules: every scene needs `model`, `chunk`, `oops`; options reuse the chunk; `focus` must occur
 in the model phrase (check with `hasSound`).
 
+## Age modes (`progress.ageGroup`)
+- **little (4–6)**: model/options from `LITTLE`; no text on lesson cards (picture + audio only); every
+  attempt earns ≥ 3 stars; no %, rhythm or mouth diagram (image emoji only); after one `oops` the next
+  attempt is accepted; no free talk; ~3 min.
+- **big (7–10)**: full loop above with chunks, scoring, rhythm, mouth diagram, free talk; ~5–8 min.
+- Daily limit (`dailyLimit`, minutes) set by the parent; `restTime()` shows "Time to rest!" instead of Start.
+
 ## Product rules (non-negotiable)
-1. **Zero-Russian policy**: no Russian (or other L1) text anywhere in the UI or prompts. Explain with emoji,
-   pictures, simple English synonyms and audio.
+1. **Zero-Russian policy**: no Russian (or other L1) text in anything the child sees. Explain with emoji,
+   pictures, simple English synonyms and audio. Only exception: `/parents` (behind the parental gate).
 2. Character lines: max 2 short sentences, A1–A2 vocabulary, present tense preferred.
 3. Never punish: lowest result is 1 star + "Nice try!". Always offer Listen 🔊 and Again 🔁.
 4. Every interactive element ≥ 48px (prefer 56px). Minimal small text.
@@ -61,7 +70,7 @@ in the model phrase (check with `hasSound`).
   - `POST /api/tts` → ElevenLabs / OpenAI TTS child-friendly voice; `speech.ts#speak` plays returned audio.
   - `POST /api/kids/dialogue` → LLM for free-talk scenes; keep scripted graph as fallback.
 - System prompt for the character LLM:
-  > You are {name}, a friendly {creature} in "{world}". You talk to a child aged 7–11 who is learning English.
+  > You are {name}, a friendly {creature} in "{world}". You talk to a child aged 4–10 who is learning English.
   > Speak ONLY English. Max 2 short sentences, A1–A2 words. Be warm and playful. Never correct grammar
   > explicitly; instead recast the child's phrase correctly. Always end with a simple question or invitation
   > to say something. Never ask for personal data (full name, address, school, photos).
